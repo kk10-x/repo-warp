@@ -2,6 +2,10 @@
 
 Type a GitHub username, fly down a hyperspace tunnel past their repositories, and download the ride as a 1080 × 1920 video made entirely in your browser.
 
+**[Live demo](https://bella.taile86535.ts.net:10000/repo-warp/)** · [watch the made-up account fly](https://bella.taile86535.ts.net:10000/repo-warp/?demo)
+
+*Served from a home server, so it is only up while that machine is.*
+
 ![Four frames from a demo flight: the title, a repository card, the tunnel, and the closing stats card](assets/flight.png)
 
 *Frames from the built-in demo account, which is made up.*
