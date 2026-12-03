@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Repo Warp</title>
+    <meta name="description" content="Fly through anyone's GitHub repositories and download it as a vertical video." />
+  </head>
+  <body>
+    <main>
+      <section class="panel">
+        <h1>Repo Warp</h1>
+        <p class="lead">Fly through anyone's GitHub repositories, then download the ride as a vertical video.</p>
+        <form id="form">
+          <input id="user" name="user" placeholder="GitHub username" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="GitHub username" />
+          <button id="go">Warp</button>
+        </form>
+        <div class="actions">
+          <button id="download" disabled>Download video</button>
+          <button id="replay" class="quiet" disabled>Replay</button>
+          <button id="demo" class="quiet">Demo</button>
+        </div>
+        <p id="status" role="status"></p>
+        <p class="fine">Public data only, fetched by your browser straight from GitHub. The video is made on your device.</p>
+      </section>
+      <div id="stage" class="stage"></div>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

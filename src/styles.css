@@ -1,0 +1,17 @@
+* { box-sizing: border-box; margin: 0; }
+body { min-height: 100dvh; background: #07060d; color: #f4f1ff; font-family: system-ui, "Segoe UI", sans-serif; }
+main { min-height: 100dvh; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 56px; padding: 24px; }
+.panel { display: grid; gap: 16px; width: min(100%, 380px); }
+h1 { font-size: 2.6rem; letter-spacing: -0.03em; }
+.lead { color: #c3bddd; line-height: 1.5; }
+form, .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+input { flex: 1; min-width: 0; background: #14111f; color: inherit; border: 1px solid #332c57; border-radius: 999px; padding: 0.75rem 1.1rem; font: inherit; }
+input:focus-visible, button:focus-visible { outline: 2px solid #8f7bff; outline-offset: 2px; }
+button { background: #f4f1ff; color: #07060d; border: 0; border-radius: 999px; padding: 0.75rem 1.2rem; font: 600 0.95rem system-ui, sans-serif; cursor: pointer; }
+button.quiet { background: #1d1933; color: #f4f1ff; }
+button:disabled { opacity: 0.45; cursor: default; }
+#status { min-height: 1.4em; color: #a99fd6; font-variant-numeric: tabular-nums; }
+#status.bad { color: #ffd23f; }
+.fine { color: #6f66a0; font-size: 0.78rem; line-height: 1.5; }
+.stage { width: min(100%, 420px, calc((100dvh - 48px) * 9 / 16)); aspect-ratio: 9 / 16; border-radius: 24px; overflow: hidden; background: #000; border: 1px solid #2c2744; }
+.stage canvas { display: block; width: 100%; height: 100%; }
