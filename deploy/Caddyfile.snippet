@@ -1,0 +1,7 @@
+# Mount under /repo-warp/ behind Caddy. handle_path strips the prefix; the
+# build uses relative asset URLs.
+@warp_root path /repo-warp
+redir @warp_root /repo-warp/ 308
+handle_path /repo-warp/* {
+	reverse_proxy 127.0.0.1:8220
+}

@@ -1,0 +1,7 @@
+services:
+  web:
+    build: .
+    container_name: repo-warp
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8220:80" # loopback only; a reverse proxy or tunnel makes it public

@@ -53,6 +53,14 @@ npm test
 npm run build    # static site in dist/
 ```
 
+## Host it
+
+```bash
+docker compose up -d --build   # serves on 127.0.0.1:8220
+```
+
+`deploy/Caddyfile.snippet` mounts it under a path on an existing Caddy server.
+
 ## Limits
 
 - Public repositories only, and at most 300 of the most recently pushed are read.
