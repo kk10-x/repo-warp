@@ -128,6 +128,8 @@ export function titleCard(profile: Profile, stats: Stats, avatar: CanvasImageSou
 
 export function statsCard(profile: Profile, stats: Stats, avatar: CanvasImageSource | null): HTMLCanvasElement {
   const { el, g } = canvas(W, H)
+  g.shadowColor = 'rgba(0, 0, 0, 0.9)'
+  g.shadowBlur = 24
   avatarCircle(g, avatar, W / 2, 290, 140, profile.login[0])
   g.textAlign = 'center'
   g.textBaseline = 'alphabetic'
@@ -171,13 +173,17 @@ export function statsCard(profile: Profile, stats: Stats, avatar: CanvasImageSou
   return el
 }
 
+export const SHADE = 256
+
+/** Dims the tunnel behind the closing numbers, most in the middle. */
 export function backdrop(): HTMLCanvasElement {
-  const { el, g } = canvas(4, 256)
-  const bg = g.createLinearGradient(0, 0, 0, 256)
-  bg.addColorStop(0, '#171040')
-  bg.addColorStop(1, '#07060d')
-  g.fillStyle = bg
-  g.fillRect(0, 0, 4, 256)
+  const { el, g } = canvas(SHADE, SHADE)
+  const shade = g.createRadialGradient(SHADE / 2, SHADE / 2, 0, SHADE / 2, SHADE / 2, SHADE * 0.62)
+  shade.addColorStop(0, 'rgba(7, 6, 13, 0.82)')
+  shade.addColorStop(0.55, 'rgba(7, 6, 13, 0.66)')
+  shade.addColorStop(1, 'rgba(7, 6, 13, 0.2)')
+  g.fillStyle = shade
+  g.fillRect(0, 0, SHADE, SHADE)
   return el
 }
 

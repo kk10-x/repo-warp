@@ -72,8 +72,8 @@ function loop(now: number) {
   if (!warp) return
   const t = Math.max(0, (now - started) / 1000)
   if (state === 'home') warp.drift(t)
-  else warp.render(Math.min(t, warp.duration))
-  if (state === 'playing' && t >= warp.duration) return finish()
+  else warp.render(t) // past the end, the tunnel keeps rushing behind the numbers
+  if (state === 'playing' && t >= warp.duration) arrive()
   frame = requestAnimationFrame(loop)
 }
 
@@ -90,11 +90,16 @@ function play() {
   run()
 }
 
-function finish() {
-  cancelAnimationFrame(frame)
-  warp?.render(warp.duration)
+function arrive() {
   enter('ended')
   download.focus({ preventScroll: true })
+}
+
+/** Jumps straight to the closing card. */
+function skip() {
+  if (!warp) return
+  started = performance.now() - warp.duration * 1000
+  arrive()
 }
 
 function goHome() {
@@ -172,13 +177,9 @@ replay.addEventListener('click', () => { exporting?.abort(); play() })
 again.addEventListener('click', () => { goHome(); input.select() })
 download.addEventListener('click', () => void save())
 // While the film plays there is nothing on screen: a tap skips to the end.
-stage.addEventListener('click', () => { if (state === 'playing') finish() })
+stage.addEventListener('click', () => { if (state === 'playing') skip() })
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && state !== 'home') goHome() })
-addEventListener('resize', () => {
-  if (!warp) return
-  warp.resize(...screenSize())
-  if (state === 'ended') warp.render(warp.duration)
-})
+addEventListener('resize', () => warp?.resize(...screenSize()))
 
 const params = new URLSearchParams(location.search)
 const asked = params.get('user')

@@ -2,7 +2,7 @@
 // so the preview can scrub and the exporter can render frame by frame.
 import * as THREE from 'three'
 import { pickFlight, summarize, type Profile } from './github.ts'
-import { CARD_H, CARD_W, H, W, backdrop, caption, languageColor, repoCard, statsCard, titleCard } from './draw.ts'
+import { CARD_H, CARD_W, H, SHADE, W, backdrop, caption, languageColor, repoCard, statsCard, titleCard } from './draw.ts'
 import { PER_REPO, SPACING, camera, duration, ease, introReveal, outroReveal } from './timeline.ts'
 
 const STARS = 1400
@@ -163,7 +163,7 @@ export function createWarp(target: HTMLCanvasElement, profile: Profile, avatar: 
     flat.add(mesh)
     return mesh
   }
-  const wall = sheet(backdrop(), H / 2) // stretched to the screen in resize()
+  const shade = sheet(backdrop(), H / 2) // stretched to the screen in resize()
   const title = sheet(titleCard(profile, stats, avatar), H / 2)
   const footer = sheet(caption(profile), 130)
   const closing = sheet(statsCard(profile, stats, avatar), H / 2)
@@ -177,7 +177,7 @@ export function createWarp(target: HTMLCanvasElement, profile: Profile, avatar: 
   })
 
   const only = (...visible: THREE.Mesh[]) => {
-    for (const m of [wall, title, footer, closing, ...edges]) m.visible = visible.includes(m)
+    for (const m of [shade, title, footer, closing, ...edges]) m.visible = visible.includes(m)
   }
 
   // The visible area in video pixels: the W by H frame, centred, plus margins.
@@ -198,7 +198,7 @@ export function createWarp(target: HTMLCanvasElement, profile: Profile, avatar: 
     screen.bottom = (H - shownH) / 2
     screen.top = (H + shownH) / 2
     screen.updateProjectionMatrix()
-    wall.scale.set(shownW / 4, shownH / 256, 1)
+    shade.scale.set(shownW / SHADE, shownH / SHADE, 1)
     for (const edge of edges) edge.scale.x = shownW / W
   }
   resize(target.width, target.height)
@@ -278,12 +278,13 @@ export function createWarp(target: HTMLCanvasElement, profile: Profile, avatar: 
     renderer.render(scene, view)
     const close = outroReveal(t, flight.length)
     only(footer)
-    ;(footer.material as THREE.MeshBasicMaterial).opacity = ease((t - 2.7) / 0.4)
+    // The caption fades out as the numbers arrive, or it would show through them.
+    ;(footer.material as THREE.MeshBasicMaterial).opacity = ease((t - 2.7) / 0.4) * (1 - close)
     renderer.clearDepth()
     renderer.render(flat, screen)
     if (close <= 0) return
     band(close)
-    only(wall, closing, ...(close < 1 ? edges : []))
+    only(shade, closing, ...(close < 1 ? edges : []))
     renderer.render(flat, screen)
     unband()
   }
