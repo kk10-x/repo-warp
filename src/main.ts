@@ -1,6 +1,5 @@
 import './styles.css'
 import { DEMO } from './demo.ts'
-import { H, W } from './draw.ts'
 import { exportVideo } from './export.ts'
 import { fetchProfile, parseUsername, type Profile } from './github.ts'
 import { createWarp, type Warp } from './warp.ts'
@@ -8,23 +7,38 @@ import { createWarp, type Warp } from './warp.ts'
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const form = $<HTMLFormElement>('form')
 const input = $<HTMLInputElement>('user')
-const status = $('status')
+const go = $<HTMLButtonElement>('go')
 const stage = $('stage')
+const home = $('home')
+const end = $('end')
 const download = $<HTMLButtonElement>('download')
 const replay = $<HTMLButtonElement>('replay')
 const demo = $<HTMLButtonElement>('demo')
-const go = $<HTMLButtonElement>('go')
+const again = $<HTMLButtonElement>('again')
 
+/** home: search box over a drifting tunnel. playing: only the film. ended: its choices. */
+type State = 'home' | 'playing' | 'ended'
+
+let state: State = 'home'
 let warp: Warp | null = null
-let current: { profile: Profile; avatar: ImageBitmap | null } | null = null
+let current: { profile: Profile; avatar: ImageBitmap | null } = { profile: DEMO, avatar: null }
 let started = 0
 let frame = 0
 let exporting: AbortController | null = null
 let request = 0
 
 function say(text: string, bad = false) {
-  status.textContent = text
-  status.classList.toggle('bad', bad)
+  for (const el of [$('status'), $('end-status')]) {
+    el.textContent = text
+    el.classList.toggle('bad', bad)
+  }
+}
+
+function enter(next: State) {
+  state = next
+  document.body.dataset.state = next
+  home.hidden = next !== 'home'
+  end.hidden = next !== 'ended'
 }
 
 /** The avatar as pixels WebGL may read; the film works without it. */
@@ -38,31 +52,60 @@ async function loadAvatar(url: string) {
   }
 }
 
-function play() {
-  cancelAnimationFrame(frame)
-  started = performance.now()
-  const loop = (now: number) => {
-    if (!warp) return
-    const t = Math.max(0, (now - started) / 1000)
-    warp.render(t % (warp.duration + 1.5)) // hold the stats, then start over
-    frame = requestAnimationFrame(loop)
-  }
-  frame = requestAnimationFrame(loop)
+function screenSize() {
+  const ratio = Math.min(devicePixelRatio, 1.5, 2400 / Math.max(innerWidth, innerHeight))
+  return [Math.max(1, Math.round(innerWidth * ratio)), Math.max(1, Math.round(innerHeight * ratio))] as const
 }
 
-function show(profile: Profile, avatar: ImageBitmap | null) {
+function mount(profile: Profile, avatar: ImageBitmap | null) {
   cancelAnimationFrame(frame)
   warp?.dispose()
-  warp = null
   // A fresh canvas each time: a disposed WebGL context is not reused.
   const canvas = document.createElement('canvas')
-  canvas.width = W / 2
-  canvas.height = H / 2
+  ;[canvas.width, canvas.height] = screenSize()
   stage.replaceChildren(canvas)
   warp = createWarp(canvas, profile, avatar)
   current = { profile, avatar }
-  download.disabled = replay.disabled = false
-  play()
+}
+
+function loop(now: number) {
+  if (!warp) return
+  const t = Math.max(0, (now - started) / 1000)
+  if (state === 'home') warp.drift(t)
+  else warp.render(Math.min(t, warp.duration))
+  if (state === 'playing' && t >= warp.duration) return finish()
+  frame = requestAnimationFrame(loop)
+}
+
+function run() {
+  cancelAnimationFrame(frame)
+  started = performance.now()
+  frame = requestAnimationFrame(loop)
+}
+
+function play() {
+  say('')
+  enter('playing')
+  ;(document.activeElement as HTMLElement | null)?.blur()
+  run()
+}
+
+function finish() {
+  cancelAnimationFrame(frame)
+  warp?.render(warp.duration)
+  enter('ended')
+  download.focus({ preventScroll: true })
+}
+
+function goHome() {
+  request++
+  exporting?.abort()
+  go.disabled = false
+  say('')
+  mount(DEMO, null)
+  enter('home')
+  history.replaceState(null, '', location.pathname)
+  run()
 }
 
 async function load(raw: string) {
@@ -76,9 +119,10 @@ async function load(raw: string) {
     const avatar = await loadAvatar(profile.avatar)
     if (mine !== request) return
     if (!profile.repos.length) return say(`@${profile.login} has no public repositories to fly past.`, true)
-    show(profile, avatar)
+    mount(profile, avatar)
     history.replaceState(null, '', `?user=${encodeURIComponent(profile.login)}`)
-    say(profile.truncated ? 'Showing the most recently pushed 300 repositories.' : '')
+    play()
+    if (profile.truncated) say('Showing the most recently pushed 300 repositories.')
   } catch (err) {
     if (mine === request) say((err as Error).message, true)
   } finally {
@@ -89,22 +133,19 @@ async function load(raw: string) {
 function showDemo() {
   request++
   go.disabled = false
-  show(DEMO, null)
+  mount(DEMO, null)
   history.replaceState(null, '', '?demo')
-  say('This is a made-up account. Type a username to fly through a real one.')
+  play()
 }
 
 async function save() {
   if (exporting) return exporting.abort()
-  if (!current) return
-  exporting = new AbortController()
-  cancelAnimationFrame(frame)
-  form.inert = true
-  demo.disabled = replay.disabled = true
+  const controller = (exporting = new AbortController())
+  replay.disabled = demo.disabled = true
   download.textContent = 'Cancel'
   try {
     const { profile, avatar } = current
-    const video = await exportVideo(profile, avatar, (done) => say(`Rendering video… ${Math.round(done * 100)}%`), exporting.signal)
+    const video = await exportVideo(profile, avatar, (done) => say(`Rendering video… ${Math.round(done * 100)}%`), controller.signal)
     const link = document.createElement('a')
     link.href = URL.createObjectURL(video.blob)
     link.download = `repo-warp-${profile.login}.${video.extension}`
@@ -112,14 +153,12 @@ async function save() {
     setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
     say(`Saved ${link.download} (${(video.blob.size / 1e6).toFixed(1)} MB).`)
   } catch (err) {
-    if ((err as Error).name === 'AbortError') say('Cancelled.')
-    else say((err as Error).message, true)
+    if ((err as Error).name !== 'AbortError') say((err as Error).message, true)
+    else if (state === 'ended') say('Cancelled.')
   } finally {
     exporting = null
-    form.inert = false
-    demo.disabled = replay.disabled = false
+    replay.disabled = demo.disabled = false
     download.textContent = 'Download video'
-    play()
   }
 }
 
@@ -127,15 +166,29 @@ form.addEventListener('submit', (e) => {
   e.preventDefault()
   void load(input.value)
 })
+$('try').addEventListener('click', showDemo)
 demo.addEventListener('click', showDemo)
-replay.addEventListener('click', play)
+replay.addEventListener('click', () => { exporting?.abort(); play() })
+again.addEventListener('click', () => { goHome(); input.select() })
 download.addEventListener('click', () => void save())
+// While the film plays there is nothing on screen: a tap skips to the end.
+stage.addEventListener('click', () => { if (state === 'playing') finish() })
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && state !== 'home') goHome() })
+addEventListener('resize', () => {
+  if (!warp) return
+  warp.resize(...screenSize())
+  if (state === 'ended') warp.render(warp.duration)
+})
 
 const params = new URLSearchParams(location.search)
 const asked = params.get('user')
-if (asked) {
-  input.value = asked
-  void load(asked)
-} else {
+if (params.has('demo')) {
   showDemo()
+} else {
+  goHome()
+  if (asked) {
+    input.value = asked
+    history.replaceState(null, '', `?user=${encodeURIComponent(asked)}`)
+    void load(asked)
+  }
 }

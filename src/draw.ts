@@ -128,17 +128,12 @@ export function titleCard(profile: Profile, stats: Stats, avatar: CanvasImageSou
 
 export function statsCard(profile: Profile, stats: Stats, avatar: CanvasImageSource | null): HTMLCanvasElement {
   const { el, g } = canvas(W, H)
-  const bg = g.createLinearGradient(0, 0, 0, H)
-  bg.addColorStop(0, '#171040')
-  bg.addColorStop(1, '#07060d')
-  g.fillStyle = bg
-  g.fillRect(0, 0, W, H)
-  avatarCircle(g, avatar, W / 2, 360, 150, profile.login[0])
+  avatarCircle(g, avatar, W / 2, 290, 140, profile.login[0])
   g.textAlign = 'center'
   g.textBaseline = 'alphabetic'
   g.fillStyle = '#ffffff'
   g.font = `800 72px ${FONT}`
-  g.fillText(fit(g, `@${profile.login}`, 960), W / 2, 640)
+  g.fillText(fit(g, `@${profile.login}`, 960), W / 2, 540)
 
   const numbers: [string, string][] = [
     [stats.repos.toLocaleString('en-US') + (profile.truncated ? '+' : ''), 'repositories'],
@@ -146,7 +141,7 @@ export function statsCard(profile: Profile, stats: Stats, avatar: CanvasImageSou
     [String(stats.since), 'on GitHub since'],
   ]
   numbers.forEach(([value, label], i) => {
-    const y = 830 + i * 210
+    const y = 720 + i * 190
     g.fillStyle = '#ffffff'
     g.font = `800 120px ${FONT}`
     g.fillText(value, W / 2, y)
@@ -156,7 +151,7 @@ export function statsCard(profile: Profile, stats: Stats, avatar: CanvasImageSou
   })
 
   stats.languages.forEach((lang, i) => {
-    const y = 1500 + i * 100
+    const y = 1300 + i * 90
     g.fillStyle = '#ffffff'
     g.font = `600 40px ${FONT}`
     g.textAlign = 'left'
@@ -172,7 +167,17 @@ export function statsCard(profile: Profile, stats: Stats, avatar: CanvasImageSou
   g.textAlign = 'center'
   g.fillStyle = '#6f66a0'
   g.font = `500 34px ${MONO}`
-  g.fillText('repo warp', W / 2, H - 70)
+  g.fillText('repo warp', W / 2, 90)
+  return el
+}
+
+export function backdrop(): HTMLCanvasElement {
+  const { el, g } = canvas(4, 256)
+  const bg = g.createLinearGradient(0, 0, 0, 256)
+  bg.addColorStop(0, '#171040')
+  bg.addColorStop(1, '#07060d')
+  g.fillStyle = bg
+  g.fillRect(0, 0, 4, 256)
   return el
 }
 

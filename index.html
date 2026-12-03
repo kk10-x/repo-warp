@@ -2,29 +2,36 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#07060d" />
     <title>Repo Warp</title>
     <meta name="description" content="Fly through anyone's GitHub repositories and download it as a vertical video." />
   </head>
-  <body>
-    <main>
-      <section class="panel">
-        <h1>Repo Warp</h1>
-        <p class="lead">Fly through anyone's GitHub repositories, then download the ride as a vertical video.</p>
-        <form id="form">
-          <input id="user" name="user" placeholder="GitHub username" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="GitHub username" />
-          <button id="go">Warp</button>
-        </form>
-        <div class="actions">
-          <button id="download" disabled>Download video</button>
-          <button id="replay" class="quiet" disabled>Replay</button>
-          <button id="demo" class="quiet">Demo</button>
-        </div>
-        <p id="status" role="status"></p>
-        <p class="fine">Public data only, fetched by your browser straight from GitHub. The video is made on your device.</p>
-      </section>
-      <div id="stage" class="stage"></div>
+  <body data-state="home">
+    <div id="stage"></div>
+
+    <main id="home">
+      <h1>Repo Warp</h1>
+      <p class="lead">Fly through anyone's GitHub repositories.</p>
+      <form id="form">
+        <input id="user" name="user" placeholder="GitHub username" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="GitHub username" />
+        <button id="go">Warp</button>
+      </form>
+      <p id="status" role="status"></p>
+      <button id="try" class="link" type="button">or watch the demo</button>
+      <p class="fine">Public data only, fetched by your browser straight from GitHub. The video is made on your device.</p>
     </main>
+
+    <nav id="end" hidden aria-label="After the flight">
+      <p id="end-status" role="status"></p>
+      <div>
+        <button id="download">Download video</button>
+        <button id="replay" class="quiet">Replay</button>
+        <button id="demo" class="quiet">Demo</button>
+        <button id="again" class="quiet">New search</button>
+      </div>
+    </nav>
+
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

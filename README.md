@@ -8,6 +8,7 @@ Type a GitHub username, fly down a hyperspace tunnel past their repositories, an
 
 ## Features
 
+- Full-screen: after you enter a username the page clears and only the flight plays, then offers download, replay, demo or a new search (tap to skip, Esc to go back)
 - Flies past up to 18 repositories (own repositories ranked by stars, then by latest push), replayed oldest to newest
 - Light streaks and tunnel walls coloured by language, stretching as the camera surges between cards
 - Ends on a stats card: repositories, stars, year joined and top languages by repository count

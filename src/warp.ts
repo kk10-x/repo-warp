@@ -2,8 +2,8 @@
 // so the preview can scrub and the exporter can render frame by frame.
 import * as THREE from 'three'
 import { pickFlight, summarize, type Profile } from './github.ts'
-import { CARD_H, CARD_W, H, W, caption, languageColor, repoCard, statsCard, titleCard } from './draw.ts'
-import { SPACING, camera, duration, ease, introReveal, outroReveal } from './timeline.ts'
+import { CARD_H, CARD_W, H, W, backdrop, caption, languageColor, repoCard, statsCard, titleCard } from './draw.ts'
+import { PER_REPO, SPACING, camera, duration, ease, introReveal, outroReveal } from './timeline.ts'
 
 const STARS = 1400
 const FIELD = 160 // depth over which stars repeat
@@ -48,6 +48,10 @@ void main() { gl_FragColor = vec4(vTint, 1.0); }
 export interface Warp {
   duration: number
   render(t: number): void
+  /** The empty tunnel drifting, for behind the search box. */
+  drift(t: number): void
+  /** Fit a screen of any shape. The video is always W by H. */
+  resize(width: number, height: number): void
   dispose(): void
 }
 
@@ -151,12 +155,15 @@ export function createWarp(target: HTMLCanvasElement, profile: Profile, avatar: 
   const flat = new THREE.Scene()
   const screen = new THREE.OrthographicCamera(0, W, H, 0, -1, 1)
   const sheet = (source: HTMLCanvasElement, y: number) => {
+    // Sheets are drawn in the order they are made.
     const material = keep(new THREE.MeshBasicMaterial({ map: texture(source), transparent: true, depthTest: false }))
     const mesh = new THREE.Mesh(keep(new THREE.PlaneGeometry(source.width, source.height)), material)
     mesh.position.set(W / 2, y, 0)
+    mesh.renderOrder = flat.children.length / 100
     flat.add(mesh)
     return mesh
   }
+  const wall = sheet(backdrop(), H / 2) // stretched to the screen in resize()
   const title = sheet(titleCard(profile, stats, avatar), H / 2)
   const footer = sheet(caption(profile), 130)
   const closing = sheet(statsCard(profile, stats, avatar), H / 2)
@@ -170,15 +177,38 @@ export function createWarp(target: HTMLCanvasElement, profile: Profile, avatar: 
   })
 
   const only = (...visible: THREE.Mesh[]) => {
-    for (const m of [title, footer, closing, ...edges]) m.visible = visible.includes(m)
+    for (const m of [wall, title, footer, closing, ...edges]) m.visible = visible.includes(m)
   }
+
+  // The visible area in video pixels: the W by H frame, centred, plus margins.
+  let shownW = W
+  let shownH = H
+  function resize(width: number, height: number) {
+    renderer.setSize(width, height, false)
+    const aspect = width / height
+    view.aspect = aspect
+    // Wide screens get a longer lens; very narrow ones widen it so a card fits.
+    view.fov = aspect > 1 ? 56 : Math.max(70, (2 * Math.atan(4.8 / (SPACING * aspect)) * 180) / Math.PI)
+    view.updateProjectionMatrix()
+    const scale = Math.min(width / W, height / H)
+    shownW = width / scale
+    shownH = height / scale
+    screen.left = (W - shownW) / 2
+    screen.right = (W + shownW) / 2
+    screen.bottom = (H - shownH) / 2
+    screen.top = (H + shownH) / 2
+    screen.updateProjectionMatrix()
+    wall.scale.set(shownW / 4, shownH / 256, 1)
+    for (const edge of edges) edge.scale.x = shownW / W
+  }
+  resize(target.width, target.height)
 
   /** Limits drawing to a centred horizontal band: the clip-path reveal. */
   const band = (amount: number) => {
-    const scale = target.height / H
-    const half = Math.max(3, (amount * H) / 2)
+    const scale = target.height / shownH
+    const half = Math.max(3, (amount * shownH) / 2)
     renderer.setScissorTest(true)
-    renderer.setScissor(0, (H / 2 - half) * scale, target.width, half * 2 * scale)
+    renderer.setScissor(0, (shownH / 2 - half) * scale, target.width, half * 2 * scale)
     edges[0].position.set(W / 2, H / 2 - half, 0)
     edges[1].position.set(W / 2, H / 2 + half, 0)
   }
@@ -186,14 +216,35 @@ export function createWarp(target: HTMLCanvasElement, profile: Profile, avatar: 
 
   const total = duration(flight.length)
 
-  function render(t: number) {
-    const { distance, speed } = camera(t, flight.length)
+  /** Puts the camera, streaks and walls at a point along the tunnel. */
+  function travel(t: number, distance: number, speed: number) {
     view.position.set(Math.sin(t * 0.7) * 0.25, Math.cos(t * 0.9) * 0.2, -distance)
     view.rotation.z = Math.sin(t * 0.45) * 0.045
     streakMaterial.uniforms.uTravel.value = distance
     streakMaterial.uniforms.uStretch.value = 0.15 + speed * speed * 0.02
     lines.position.z = -distance
 
+    const loop = TILE_RINGS * TILE_GAP
+    for (const tile of tiles) {
+      const ahead = ((((tile.userData.depth - distance) % loop) + loop) % loop) - 6
+      tile.position.z = -(distance + ahead)
+      tile.scale.set(5.2 + speed * 0.42, 3.4, 1)
+    }
+  }
+
+  function drift(t: number) {
+    const speed = (SPACING / PER_REPO) * 0.3
+    travel(t, t * speed, speed)
+    for (const card of cards) card.visible = false
+    renderer.setScissorTest(false)
+    renderer.setClearColor('#000000')
+    renderer.clear()
+    renderer.render(scene, view)
+  }
+
+  function render(t: number) {
+    const { distance, speed } = camera(t, flight.length)
+    travel(t, distance, speed)
     cards.forEach((card) => {
       const { side, lift, depth } = card.userData
       const ahead = depth - distance // how far in front of the camera
@@ -205,13 +256,6 @@ export function createWarp(target: HTMLCanvasElement, profile: Profile, avatar: 
       material.opacity = ease((SPACING * 2.1 - ahead) / (SPACING * 0.9)) * ease((ahead - 1.5) / 3)
       card.visible = material.opacity > 0.01
     })
-
-    const loop = TILE_RINGS * TILE_GAP
-    for (const tile of tiles) {
-      const ahead = ((((tile.userData.depth - distance) % loop) + loop) % loop) - 6
-      tile.position.z = -(distance + ahead)
-      tile.scale.set(5.2 + speed * 0.42, 3.4, 1)
-    }
 
     unband()
     renderer.setClearColor('#000000')
@@ -239,7 +283,7 @@ export function createWarp(target: HTMLCanvasElement, profile: Profile, avatar: 
     renderer.render(flat, screen)
     if (close <= 0) return
     band(close)
-    only(closing, ...(close < 1 ? edges : []))
+    only(wall, closing, ...(close < 1 ? edges : []))
     renderer.render(flat, screen)
     unband()
   }
@@ -247,9 +291,12 @@ export function createWarp(target: HTMLCanvasElement, profile: Profile, avatar: 
   return {
     duration: total,
     render,
+    drift,
+    resize,
     dispose() {
       owned.forEach((x) => x.dispose())
       renderer.dispose()
+      renderer.forceContextLoss() // browsers cap how many may be alive
     },
   }
 }
